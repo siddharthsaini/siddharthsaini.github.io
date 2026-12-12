@@ -20,17 +20,22 @@ export const workHistory: WorkEntry[] = [
 
 export const projects: ProjectEntry[] = [
   {
+    name: "Syncraft",
+    description: "Host private Minecraft worlds with GitHub sync and peer-to-peer play",
+    url: "https://github.com/siddharthsaini/syncraft",
+    linkLabel: "Code",
+  },
+  {
     name: "ESP32 Smart Air Purifier",
     description: "IoT air purifier with real-time particulate monitoring",
     url: "https://github.com/siddharthsaini/esp32-smart-air-purifier",
     linkLabel: "Code",
   },
   {
-    name: "SplitPrint",
-    description: "Utility that splits PDFs for manual duplex printing",
-    codeUrl: "https://github.com/siddharthsaini/splitprint",
-    url: "https://siddharthsaini.github.io/splitprint",
-    linkLabel: "Link",
+    name: "PS5 Linux Fan Manager",
+    description: "Top-bar app for the PS5 fan hwmon driver to control temps",
+    url: "https://github.com/siddharthsaini/ps5-linux-fan-manager",
+    linkLabel: "Code",
   },
   // {
   //   name: 'Shravik',
