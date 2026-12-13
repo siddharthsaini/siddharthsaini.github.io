@@ -1,201 +1,82 @@
 ---
-title: "Syncraft: Hosting Private Minecraft Worlds Over GitHub and iroh"
+title: "Syncraft: Host Private Minecraft Worlds With Friends Without Port Forwarding"
 slug: "syncraft"
 date: "2026-12-13"
-description: "How Syncraft turns a private GitHub repository and an authenticated iroh QUIC bridge into a zero-port-forwarding Minecraft desktop app in Rust."
-tags: ["rust", "minecraft", "iroh", "gpui", "syncraft"]
+description: "Why I built Syncraft, a small free app that stores your Minecraft world in a private GitHub repo and connects friends over an encrypted iroh bridge."
+tags: ["minecraft", "rust", "github", "iroh", "syncraft"]
 ---
 
-Playing a private Minecraft Java world with friends usually forces an awkward choice: rent a server that sits idle all week, or punch holes in your home router with port forwarding and pass around IP addresses.
+When I started playing Minecraft a couple of years back, my friends and I used to host our server with Ngrok and keep the world files in a GitHub repo. That way, if the main host took a break, someone else could grab the latest files and host instead. None of us wanted to pay for a 24/7 server since we barely played regularly. And having a public Ngrok link meant random people could find and join our server, which was annoying.
 
-[Syncraft](https://github.com/siddharthsaini/syncraft) takes a different approach. It is a native desktop app built in Rust that turns a **private GitHub repository** into the shared world save and uses **iroh** (encrypted peer-to-peer QUIC) for the live game connection. Whoever wants to play runs the official Mojang server on their own machine, friends connect through `localhost`, and when the session ends the save is committed and pushed back to GitHub so anyone in the group can host next time.
-
-No rented backend, no router config, no Electron, and no terminal.
+So I built **Syncraft** last week — a small free app that handles all of that for you, running on Windows, macOS, and Linux.
 
 <figure>
-<img src="/blog/syncraft/home.webp" alt="Syncraft Worlds screen in dark frosted glass appearance" />
-<figcaption>The Worlds screen showing local clones, active hosting state, and pending requests.</figcaption>
+<img src="/blog/syncraft/home.webp" alt="Syncraft Worlds home screen" />
+<figcaption>The Worlds screen in Syncraft.</figcaption>
 </figure>
 
-## Architecture at a glance
+## What it does
 
-```text
-Minecraft client ──► Syncraft (guest) ══ iroh QUIC ══► Syncraft (host) ──► vanilla server
-                             │                                  │            127.0.0.1
-                             └──────── private GitHub repo ─────┘
-                               save · syncraft.toml · host.lock.json
-```
+### Play together without port forwarding or public links
 
-The workspace splits cleanly into two crates in `Cargo.toml`:
+Friends connect directly through the app over an encrypted connection (using an `iroh` bridge). Your server isn't exposed to the public internet, so strangers can't stumble onto it and join.
 
-- `crates/syncraft-core` — headless async core with zero UI dependency. It owns Mojang/Adoptium downloads, Java process supervision, Git syncing, the host lock protocol, GitHub Device Flow & REST APIs, iroh bridges, and signed self-updates.
-- `crates/syncraft-app` — the primary desktop client built on **GPUI Fast** (`0.1.20`) for macOS, Windows, and Linux, including frosted-glass styling and a background menu-bar daemon.
+### Anyone in your group can host
 
-## GitHub as the world store — and `git push` as a lock
+Your world is stored in a private GitHub repo shared with your friends. After each session, the app saves and uploads the world automatically. Next time someone else wants to play, the app pulls the latest save so they can host.
 
-Each world gets its own private repository named `syncraft-<slug>`, initialized with a `syncraft.toml` marker, `.gitattributes` (`* binary` so world files never suffer CRLF mangling), and a `.gitignore` that excludes generated server bloat (`logs/`, `crash-reports/`, `cache/`, `libraries/`, `versions/`, `*.jar`, `**/session.lock`, `usercache.json`). On first launch, Syncraft accepts the Minecraft EULA once and force-adds `eula.txt` into the lock commit so guests never have to accept it again.
+### No accidental duplicate worlds
 
-Because there is no central coordinator server, two friends clicking **Start hosting** at the same time could fork the world save. Syncraft prevents that race using Git fast-forward semantics in `crates/syncraft-core/src/sync/lock.rs`:
-
-1. Verify the local clone is clean, run `git fetch`, and fast-forward (`--ff-only`).
-2. Read `host.lock.json`. If another player holds a fresh lock, fail immediately and point the user to **Join world** instead (a stale lock past the 12-hour threshold requires an explicit **Force take over**).
-3. Write `host.lock.json` containing the holder's GitHub login, session ID, and iroh endpoint ID, commit only the lock, and `git push`.
-
-**Push success is lock acquisition.** If another host pushed first, GitHub rejects the non-fast-forward push, and Syncraft immediately resets the local clone back to `previous_head` so no stray commit lingers:
-
-```rust title="crates/syncraft-core/src/sync/lock.rs"
-match repo.push().await {
-    Ok(()) => Ok(AcquiredLock {
-        lock,
-        previous_head,
-        forced: force,
-    }),
-    Err(push_error) => {
-        // We did not acquire the lock. Return the local clone to exactly the state it had
-        // before we tried, so the user can retry without a stray commit.
-        let _ = repo.reset_hard(&previous_head).await;
-        let _ = repo.fetch().await;
-        let remote_lock = repo.read_lock().await.ok().flatten();
-        let detail = remote_lock
-            .as_ref()
-            .map(|other| format!("{} won the race and now holds the host lock.", other.holder))
-            .unwrap_or_else(|| "Another host pushed first.".to_string());
-        Err(Error::conflict(format!(
-            "Could not take the host lock. {detail} Your local world was not changed."
-        ))
-        .with_action("Join the new host, or wait until they stop hosting and try again.")
-        .with_status(push_error.status.unwrap_or(409)))
-    }
-}
-```
-
-Stopping the server stages the save, removes `host.lock.json`, checks for GitHub's file limits (warning above 50 MB and blocking above 100 MB), and commits and pushes in one shot. Automatic pushes never force-push — if a release push fails offline, the commit stays safely on disk until retried.
+Only one person can host at a time. If someone forgets to stop hosting and disappears, another friend can take over after 12 hours (you can change the hours in settings).
 
 <figure>
-<img src="/blog/syncraft/new-world.webp" alt="Syncraft New world creation flow with Mojang version selector" />
-<figcaption>Creating a world provisions the private repo, seed, RAM allocation, server JAR, and matching Temurin JRE.</figcaption>
+<img src="/blog/syncraft/world-play.webp" alt="Syncraft Play tab while hosting a world" />
+<figcaption>Hosting a world locally while Syncraft handles the bridge and GitHub sync status.</figcaption>
+</figure>
+
+### Invite friends by username
+
+Log in with your GitHub account and invite friends using their GitHub usernames right inside the app. Only invited friends can join.
+
+<figure>
+<img src="/blog/syncraft/world-members.webp" alt="Syncraft Members tab showing GitHub users" />
+<figcaption>Inviting and managing friends by GitHub username.</figcaption>
+</figure>
+
+### Use an old world or start a new one
+
+Connect an existing GitHub world repo, import a world folder from your PC (without touching the original), or create a brand-new world from scratch.
+
+<figure>
+<img src="/blog/syncraft/new-world.webp" alt="Syncraft New world screen" />
+<figcaption>Create a new world, link an existing GitHub repo, or import a local save folder.</figcaption>
+</figure>
+
+### No command line needed
+
+Pick a Minecraft version and the app sets up the official Minecraft server and Java for you. You also get a live server console, basic CPU/RAM stats, and settings for game mode, difficulty, memory limit, and world updates.
+
+<figure>
+<img src="/blog/syncraft/world-console.webp" alt="Syncraft live server console" />
+<figcaption>Live server console with command input.</figcaption>
 </figure>
 
 <figure>
-<img src="/blog/syncraft/world-play.webp" alt="Syncraft Play tab while hosting Friends SMP" />
-<figcaption>While hosting, the Play tab surfaces the local address and Git sync state including the lock release commit.</figcaption>
+<img src="/blog/syncraft/world-performance.webp" alt="Syncraft CPU and RAM monitor" />
+<figcaption>Basic CPU, RAM, and disk usage while hosting.</figcaption>
 </figure>
 
-## Networking without port forwarding: the iroh QUIC bridge
+### Runs quietly in the background
 
-Rather than relying on Minecraft's username whitelist or exposing port `25565` to the internet, Syncraft locks the game server to loopback. Before every launch, `crates/syncraft-core/src/server/props.rs` rewrites only the network keys in `server.properties` (while preserving user comments and unrelated world settings):
+Written in Rust so it stays very light on memory (under 100 MB), and even lighter when you close the window — it keeps hosting from your Windows system tray or Mac/Linux menu bar.
 
-- `server-ip=127.0.0.1`
-- `server-port=<port>`
-- `white-list=false` and `enforce-whitelist=false`
+## Good to know before trying
 
-Access control moves up to the transport layer using **iroh** (`1.6.0`). Each device generates an `iroh::SecretKey` stored locally at `<data>/iroh.key` (`0600`), and its public endpoint ID is recorded alongside the member's GitHub handle in `syncraft.toml`.
+- Works with **Minecraft: Java Edition** only (no Bedrock).
+- **Vanilla Minecraft** only right now (no mods or plugins yet).
+- Everyone needs a free GitHub account and Git installed (feel free to use a throwaway if you're skeptical). I'm also working on a future release where GitHub isn't mandatory to join if someone just wants to play and not host.
 
-When hosting starts (`crates/syncraft-core/src/net/host.rs`), `HostBridge` binds an iroh endpoint on ALPN `b"syncraft/mc/1"`. Every incoming QUIC connection is authenticated by its cryptographic `remote_id()` against the world's `BTreeSet` of allowed members before a single TCP socket is opened to `127.0.0.1`:
+## Links
 
-```rust title="crates/syncraft-core/src/net/host.rs"
-let remote_id = connection.remote_id().to_string();
-{
-    let permitted = allowed.read().await.contains(&remote_id);
-    if !permitted {
-        log(format!(
-            "Refused iroh connection from {remote_id}: not a member."
-        ));
-        connection.close(1u32.into(), b"not a member");
-        return;
-    }
-}
-```
-
-On the guest side (`crates/syncraft-core/src/net/client.rs`), `ClientBridge` binds a local TCP listener on `127.0.0.1` (probing up to 50 fallback ports if the preferred port is occupied) and tunnels each accepted Minecraft connection across a bidirectional QUIC stream with two `32 KiB` copy loops (`quic_to_tcp` and `tcp_to_quic`), mapping QUIC `finish()` and TCP `shutdown()` symmetrically.
-
-### Auth, keychain hygiene, and private GitHub invitations
-
-GitHub is the only account Syncraft asks for; tokens are kept in a single OS keychain entry (`syncraft/session`), never written to `.git/config`, command-line arguments, or logs. Git commands authenticate via an ephemeral `GIT_CONFIG_KEY_0=http.https://github.com/.extraheader` environment entry using the signed-in GitHub username and `ghu_` token.
-
-<figure>
-<img src="/blog/syncraft/login.webp" alt="Syncraft Continue with GitHub device flow screen" />
-<figcaption>Authentication uses GitHub App Device Flow with only a public Client ID embedded in the binary.</figcaption>
-</figure>
-
-Building against real GitHub APIs turned up a subtle permissions edge case: **a GitHub App user token (`ghu_`) cannot list pending collaborator invitations to a private repository before the invitee accepts**, because the token only sees the intersection of the user's access and the app's repository access.
-
-Syncraft solves this in two ways:
-
-1. The host keeps a lightweight always-on `InviteHost` iroh endpoint (`ALPN b"syncraft/invite/1"`) and mints a `syncraft:invite/...` ticket containing its peer ID and a 7-day token. Pasting that link fetches `{repo, world, inviter, html_url}` over QUIC so the guest can review and accept on GitHub.
-2. Optionally, users can connect a classic OAuth `repo:invite` Device Flow token (stored in the same `syncraft/session` keychain item) so private invitations appear automatically in **Requests**.
-
-<figure>
-<img src="/blog/syncraft/world-members.webp" alt="Syncraft Members tab listing GitHub users and linked iroh devices" />
-<figcaption>Membership binds GitHub accounts to iroh device keys; edits are locked while a session is hosted.</figcaption>
-</figure>
-
-<figure>
-<img src="/blog/syncraft/invitations.webp" alt="Syncraft Requests screen with GitHub invitations and invite link input" />
-<figcaption>The Requests view unifies GitHub invitations and peer-to-peer invite tickets.</figcaption>
-</figure>
-
-## Supervising vanilla Java and Mojang downloads
-
-Syncraft installs nothing globally. `mojang.rs` queries Mojang's `version_manifest_v2.json` (caching it locally for offline starts) and verifies the official server JAR with SHA-1. `jre.rs` resolves the required Java major version from Adoptium's v3 API — including mapping Java 8 requests to Java 11 on macOS ARM64 where Temurin does not publish a Java 8 build — verifies SHA-256 checksums, and extracts archives while rejecting `..` path escapes and symlinks.
-
-While a server runs, `ServerSupervisor` (`supervisor.rs`) streams stdout/stderr to a 600-line follow-scroll console that pauses auto-scrolling as soon as you scroll up to read history, alongside a live resource monitor for JVM heap RAM, process CPU, uptime, and world disk footprint.
-
-<figure>
-<img src="/blog/syncraft/world-console.webp" alt="Syncraft live server console tab with command input" />
-<figcaption>Live server console with follow-scroll log output and command stdin.</figcaption>
-</figure>
-
-<figure>
-<img src="/blog/syncraft/world-performance.webp" alt="Syncraft Performance monitor tab showing RAM, CPU, and world size" />
-<figcaption>Real-time process telemetry tracking allocated JVM heap, CPU usage, uptime, and disk size.</figcaption>
-</figure>
-
-## Native UI with GPUI Fast — and menu-bar hosting
-
-Instead of shipping Chromium, `syncraft-app` renders natively with **GPUI Fast** (`0.1.20`), using `runtime_shaders` on macOS so builds do not require the full Xcode Metal toolchain.
-
-The interface follows a frosted-glass layout with Geist and Bricolage Grotesque typography, five OKLab-mixed accents, dark/light themes, and configurable **Frost**, **Transparency**, and **Blur** sliders. Because GPUI Fast exposes only a binary on/off native window blur on macOS, `crates/syncraft-app/src/window_blur.rs` walks the `NSVisualEffectView` layer tree to set `filters.gaussianBlur.inputRadius` (`0`–`60 pt`) on `CABackdropLayer` directly, retrying across initial frames while AppKit builds the backdrop layer lazily.
-
-<figure>
-<img src="/blog/syncraft/settings.webp" alt="Syncraft Settings screen showing dark mode, accents, and frosted glass sliders" />
-<figcaption>Per-device appearance controls: dark/light mode, five accents, and continuous Frost, Transparency, and Blur sliders.</figcaption>
-</figure>
-
-<figure>
-<img src="/blog/syncraft/home-light.webp" alt="Syncraft Worlds screen in light mode" />
-<figcaption>The light appearance variant rendered with the same GPUI glass tokens.</figcaption>
-</figure>
-
-Closing the window behaves like Discord or Spotify (`menubar.rs` and `quit.rs`): it tears down the GPUI window and switches macOS to `ActivationPolicy::Accessory` (hiding the Dock icon) while keeping the Java server, iroh bridge, and a native menu-bar tray icon running. Triggering a real quit (`⌘Q`, `Ctrl+Q`, or **Quit Syncraft** from the tray) prompts when a window is open and runs `Core::shutdown` to save, release `host.lock.json`, and push cleanly before exiting.
-
-<figure>
-<img src="/blog/syncraft/quit.webp" alt="Syncraft Quit confirmation modal while a world is hosting" />
-<figcaption>A real quit while hosting prompts and commits/pushes the world cleanly before stopping the process.</figcaption>
-</figure>
-
-## Signed in-app updates without Developer ID or Authenticode
-
-Auto-updating a desktop app usually requires paid code-signing certificates or a custom update server. Syncraft handles updates directly against GitHub Releases (`crates/syncraft-core/src/update/`):
-
-1. Cross-check the installed semver against `releases/latest` by reading its HTTP redirect `Location` without downloading HTML.
-2. When a newer release exists, fetch `latest.json` and `latest.json.sig` and verify the detached **ed25519** signature against two compiled-in public keys **before** `serde_json` parses a single byte.
-3. Enforce `published_at` replay protection, HTTPS-only redirects across GitHub hosts (capped at 5 hops), SHA-256 and byte-size checks, and crash-safe `.old` atomic swaps tracked by a `swap.json` journal.
-
-<figure>
-<img src="/blog/syncraft/update-optional.webp" alt="Syncraft in-app update banner offering Update now, Later, or Skip this version" />
-<figcaption>Optional updates stage in the background while hosting continues, only restarting after user confirmation.</figcaption>
-</figure>
-
----
-
-## Guarantees & deterministic UI testing
-
-| Concern | Syncraft guarantee |
-| --- | --- |
-| Server exposure | `server.properties` pinned to `127.0.0.1`; all remote traffic enters via authenticated iroh QUIC (`syncraft/mc/1`). |
-| Repo safety | Only modifies `syncraft-*` repos containing `syncraft.toml`; never auto-force-pushes; blocks files over 100 MB. |
-| Token hygiene | Stored in OS keychain (`syncraft/session`), passed per-command via `http.extraheader`, checked by `gitleaks` in CI. |
-| Visual verification | Every screenshot in this post is rendered deterministically headlessly via `scripts/render-screens.sh`. |
-
-Syncraft is open source under **GPL-3.0** at [github.com/siddharthsaini/syncraft](https://github.com/siddharthsaini/syncraft), with prebuilt releases for macOS, Windows, and Linux on the [Releases page](https://github.com/siddharthsaini/syncraft/releases).
+- Free & open source: [github.com/siddharthsaini/syncraft](https://github.com/siddharthsaini/syncraft)
+- Download: [github.com/siddharthsaini/syncraft/releases](https://github.com/siddharthsaini/syncraft/releases)

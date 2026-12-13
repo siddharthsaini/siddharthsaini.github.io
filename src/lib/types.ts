@@ -6,6 +6,7 @@ export interface BlogPost {
   date: string
   description: string
   tags: string[]
+  draft?: boolean
   component: ComponentType
 }
 

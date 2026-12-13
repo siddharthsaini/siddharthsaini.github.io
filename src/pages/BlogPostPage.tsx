@@ -24,7 +24,7 @@ export default function BlogPostPage() {
         </time>
       </header>
       <hr />
-      <article className="prose">
+      <article className="prose max-w-none">
         <PostContent />
       </article>
     </Layout>

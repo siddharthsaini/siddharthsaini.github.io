@@ -20,7 +20,7 @@ export default function Layout({ children, title, description, bleed = false }: 
 
   return (
     <div
-      className={`mx-auto flex max-w-3xl flex-col gap-8 pt-8 ${bleed ? 'px-2 pb-2' : 'px-6 pb-6'}`}
+      className={`mx-auto flex max-w-6xl flex-col gap-8 pt-8 ${bleed ? 'px-2 pb-2' : 'px-6 pb-6'}`}
     >
       <Helmet>
         <title>{pageTitle}</title>

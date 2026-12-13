@@ -13,6 +13,7 @@ export function getAllPosts(): BlogPost[] {
         component: m['default'] as BlogPost['component'],
       }
     })
+    .filter((post) => !post.draft)
     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
 }
 
