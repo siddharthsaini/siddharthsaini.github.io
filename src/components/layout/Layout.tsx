@@ -8,20 +8,16 @@ interface LayoutProps {
   children?: React.ReactNode
   title?: string
   description?: string
-  /** Full-bleed page: 8px sides/bottom instead of 24px (photography collage). */
-  bleed?: boolean
 }
 
-export default function Layout({ children, title, description, bleed = false }: LayoutProps) {
+export default function Layout({ children, title, description }: LayoutProps) {
   const { pathname } = useLocation()
   const pageTitle = title ? `${title} - Siddharth Saini` : 'Siddharth Saini'
   const pageDesc = description ?? "Siddharth Saini's Personal Site"
   const pageUrl = `${SITE_URL}${pathname}`
 
   return (
-    <div
-      className={`mx-auto flex max-w-6xl flex-col gap-8 pt-8 ${bleed ? 'px-2 pb-2' : 'px-6 pb-6'}`}
-    >
+    <div className="mx-auto flex max-w-[62.4rem] flex-col gap-8 px-6 pt-8 pb-6">
       <Helmet>
         <title>{pageTitle}</title>
         <meta name="description" content={pageDesc} />

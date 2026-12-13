@@ -5,6 +5,10 @@
   --font-family-sans: system-ui, -apple-system, sans-serif;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 /* Override prose defaults to match original site */
 .prose {
   --tw-prose-body: #374151;

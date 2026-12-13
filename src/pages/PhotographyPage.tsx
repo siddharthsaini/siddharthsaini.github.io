@@ -3,7 +3,7 @@ import PhotoCollage from '../components/photography/PhotoCollage'
 
 export default function PhotographyPage() {
   return (
-    <Layout title="Photography" description="Siddharth Saini's photography." bleed>
+    <Layout title="Photography" description="Siddharth Saini's photography.">
       <PhotoCollage />
     </Layout>
   )
