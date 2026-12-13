@@ -17,8 +17,8 @@ export default function BlogPostPage() {
 
   return (
     <Layout title={post.title} description={post.description}>
-      <header className="flex flex-col items-center justify-between md:flex-row">
-        <h1 className="text-center text-2xl font-bold">{post.title}</h1>
+      <header className="flex flex-col items-center gap-2 text-center">
+        <h1 className="text-2xl font-bold">{post.title}</h1>
         <time dateTime={post.date} className="text-sm text-gray-500">
           {formatDate(post.date)}
         </time>
