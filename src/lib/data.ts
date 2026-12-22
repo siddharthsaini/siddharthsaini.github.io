@@ -32,15 +32,15 @@ export const projects: ProjectEntry[] = [
     linkLabel: "Code",
   },
   {
+    name: "Leetcode Problemset Manager",
+    description: "Filter and manage leetcode problems based on Companies, Time window, Patterns & Topics. Sort them by Difficulty, Frequency, Ratings etc. Take notes with a built in Markdown text editor.",
+    url: "https://siddharthsaini.com/dsa",
+    linkLabel: "Website",
+  },
+  {
     name: "PS5 Linux Fan Manager",
     description: "Top-bar app for the PS5 fan hwmon driver to control temps",
     url: "https://github.com/siddharthsaini/ps5-linux-fan-manager",
     linkLabel: "Code",
   },
-  // {
-  //   name: 'Shravik',
-  //   description: 'Geolocation matchmaking platform for blue-collar migrant workers',
-  //   url: 'https://github.com/siddharthsaini/Shravik-ShramikVikas',
-  //   linkLabel: 'Code',
-  // },
 ];
