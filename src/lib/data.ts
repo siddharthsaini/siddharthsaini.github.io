@@ -33,7 +33,7 @@ export const projects: ProjectEntry[] = [
   },
   {
     name: "Leetcode Problemset Manager",
-    description: "Filter and manage leetcode problems based on Companies, Time window, Patterns & Topics. Sort them by Difficulty, Frequency, Ratings etc. Take notes with a built in Markdown text editor.",
+    description: "Filter and manage leetcode problems based on Companies, Time window, Patterns & Topics.\nSort them by Difficulty, Frequency, Ratings etc. and take notes with a built in Markdown text editor.",
     url: "https://siddharthsaini.com/dsa",
     linkLabel: "Website",
   },
