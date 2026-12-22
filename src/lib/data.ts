@@ -22,25 +22,26 @@ export const projects: ProjectEntry[] = [
   {
     name: "Syncraft",
     description: "Host private Minecraft worlds with GitHub sync and peer-to-peer play",
-    url: "https://github.com/siddharthsaini/syncraft",
-    linkLabel: "Code",
+    codeUrl: "https://github.com/siddharthsaini/syncraft",
+    // linkLabel: "Code",
   },
   {
     name: "ESP32 Smart Air Purifier",
     description: "IoT air purifier with real-time particulate monitoring",
-    url: "https://github.com/siddharthsaini/esp32-smart-air-purifier",
-    linkLabel: "Code",
+    codeUrl: "https://github.com/siddharthsaini/esp32-smart-air-purifier",
+    // linkLabel: "Code",
   },
   {
     name: "Leetcode Problemset Manager",
     description: "Filter and manage leetcode problems based on Companies, Time window, Patterns & Topics.\nSort them by Difficulty, Frequency, Ratings etc. and take notes with a built in Markdown text editor.",
+    codeUrl: "https://github.com/siddharthsaini/dsa",
     url: "https://siddharthsaini.com/dsa",
     linkLabel: "Website",
   },
   {
     name: "PS5 Linux Fan Manager",
     description: "Top-bar app for the PS5 fan hwmon driver to control temps",
-    url: "https://github.com/siddharthsaini/ps5-linux-fan-manager",
-    linkLabel: "Code",
+    codeUrl: "https://github.com/siddharthsaini/ps5-linux-fan-manager",
+    // linkLabel: "Code",
   },
 ];
