@@ -11,7 +11,7 @@ export default function ProjectsSection() {
           <li key={entry.name} className="flex justify-between gap-4">
             <div>
               <h3 className="font-semibold">{entry.name}</h3>
-              <p className="text-sm text-neutral-500">{entry.description}</p>
+              <p className="text-sm text-neutral-500 whitespace-pre-line">{entry.description}</p>
             </div>
             <div className="flex shrink-0 gap-3">
               {entry.codeUrl && (
